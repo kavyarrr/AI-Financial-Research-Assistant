@@ -2,6 +2,7 @@ import logging
 import streamlit as st
 import pandas as pd
 import yfinance as yf
+import plotly.graph_objects as go
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -12,6 +13,7 @@ import company_search
 import data_fetcher
 import technical_analyst
 import news_fetcher
+import chatbot_agent
 
 # Setup Page Configuration
 st.set_page_config(
@@ -174,6 +176,40 @@ st.markdown("""
         color: #4B5563;
         line-height: 1.5;
     }
+    
+    /* AI Relevance explanation box */
+    .relevance-box {
+        background-color: rgba(59, 130, 246, 0.05);
+        border-left: 3px solid #3B82F6;
+        padding: 0.6rem 1rem;
+        border-radius: 4px;
+        margin-top: 0.75rem;
+        font-size: 0.85rem;
+        color: #1E40AF;
+        line-height: 1.4;
+    }
+
+    /* Q&A health card styling */
+    .qa-card {
+        background-color: #F9FAFB;
+        border: 1px solid #E5E7EB;
+        padding: 1.5rem;
+        border-radius: 12px;
+        margin-bottom: 1.25rem;
+    }
+    .qa-question {
+        margin-top: 0; 
+        color: #2563EB;
+        font-size: 1.15rem;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+    }
+    .qa-answer {
+        font-size: 1rem;
+        margin-bottom: 0;
+        color: #374151;
+        line-height: 1.5;
+    }
 
     /* Dark theme overrides */
     @media (prefers-color-scheme: dark) {
@@ -200,6 +236,11 @@ st.markdown("""
         .news-summary {
             color: #9CA3AF;
         }
+        .relevance-box {
+            background-color: rgba(96, 165, 250, 0.1);
+            color: #93C5FD;
+            border-color: #60A5FA;
+        }
         .badge-bullish {
             background-color: rgba(6, 95, 70, 0.2);
             color: #34D399;
@@ -214,6 +255,16 @@ st.markdown("""
             background-color: rgba(146, 64, 14, 0.2);
             color: #FBBF24;
             border-color: #D97706;
+        }
+        .qa-card {
+            background-color: #1F2937;
+            border-color: #374151;
+        }
+        .qa-question {
+            color: #60A5FA;
+        }
+        .qa-answer {
+            color: #E5E7EB;
         }
     }
 </style>
@@ -252,7 +303,7 @@ def format_currency_number(num, currency="USD"):
 st.markdown("""
 <div class="title-container">
     <div class="gradient-text">Financial Research Assistant</div>
-    <div class="subtitle-text">A robust, LLM-free financial data pipeline & dashboard</div>
+    <div class="subtitle-text">A robust, AI-powered financial data pipeline & dashboard</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -313,8 +364,8 @@ if "selected_ticker" in st.session_state:
         # 2. Technical Indicators
         technical_data = technical_analyst.calculate_technical_indicators(ticker)
         
-        # 3. News Collection
-        news_data = news_fetcher.get_company_news(ticker, limit=5)
+        # 3. News Collection (Using AI News Agent with company_name context)
+        news_data = news_fetcher.get_company_news(ticker, limit=5, company_name=profile_data.get('company_name'))
         
         # 4. Fetch 1-year Historical Prices for visual chart
         try:
@@ -355,93 +406,153 @@ if "selected_ticker" in st.session_state:
                 st.metric("Current Price", price_display)
 
         # Main Area Tabs
-        tab_overview, tab_technical, tab_news = st.tabs([
+        tab_overview, tab_report_card, tab_news, tab_chat = st.tabs([
             "📁 Company Profile", 
-            "📈 Technical Indicators", 
-            "📰 Recent News"
+            "📋 Stock Health Report Card", 
+            "📰 Recent News",
+            "💬 AI Chat Assistant"
         ])
         
-        # Tab 1: Company Profile and Price Chart
+        # Tab 1: Company Profile and Layman Area Price Chart
         with tab_overview:
             st.markdown("### Business Summary")
             st.write(profile_data.get("business_summary"))
             
-            st.markdown("### 1-Year Historical Price Trend")
+            st.markdown("### Simple Price Trend (1-Year)")
             if not hist_df.empty:
-                st.area_chart(hist_df["Close"], use_container_width=True)
+                hist_df = hist_df.sort_index()
+                
+                fig = go.Figure()
+                
+                # Area Chart (Clean Line with Gradient Fill)
+                fig.add_trace(go.Scatter(
+                    x=hist_df.index,
+                    y=hist_df['Close'],
+                    mode='lines',
+                    line=dict(color='#2563EB', width=2.5),
+                    fill='tozeroy',
+                    fillcolor='rgba(37, 99, 235, 0.1)',
+                    name='Closing Price'
+                ))
+                
+                # Customize layout
+                fig.update_layout(
+                    xaxis_title="Date",
+                    yaxis_title=f"Price ({profile_data.get('currency', 'USD')})",
+                    height=450,
+                    margin=dict(t=20, b=20, l=20, r=20),
+                    hovermode='x unified',
+                    showlegend=False
+                )
+                
+                st.plotly_chart(fig, width="stretch")
             else:
                 st.warning("Historical price chart unavailable for this ticker.")
                 
-        # Tab 2: Technical Indicators
-        with tab_technical:
+        # Tab 2: Stock Health Report Card (Beginner Q&A)
+        with tab_report_card:
             if "error" in technical_data:
                 st.error(technical_data["error"])
             else:
-                # Headline Trend summary
-                trend = technical_data.get("overall_trend", "Undetermined")
-                if "Strongly Bullish" in trend or "Positive" in trend:
-                    badge_class = "badge-bullish"
-                elif "Strongly Bearish" in trend or "Cautious" in trend:
-                    badge_class = "badge-bearish"
+                st.markdown("### 📋 Stock Health Report Card")
+                st.markdown("We translate complex financial computations into simple questions and answers.")
+
+                # Question 1: Is the price rising or falling?
+                trend_val = technical_data.get("overall_trend", "")
+                if "Strongly Bullish" in trend_val or "Positive" in trend_val or "Recovering" in trend_val:
+                    q1_answer = "📈 **Rising.** The stock price has been trending upward over the past several months, showing strong market confidence and positive momentum."
+                elif "Strongly Bearish" in trend_val or "Cautious" in trend_val or "Weakening" in trend_val:
+                    q1_answer = "📉 **Falling.** The stock price is currently in a downward trend. Selloffs have been outpacing buys recently."
                 else:
-                    badge_class = "badge-neutral"
-                    
+                    q1_answer = "⚖️ **Stable / Sideways.** The stock price is holding steady in a flat consolidation range without a strong upward or downward direction."
+
+                # Question 2: Is the stock cheap ("On Sale") or expensive right now?
+                rsi = technical_data.get("rsi")
+                try:
+                    rsi_float = float(rsi)
+                except Exception:
+                    rsi_float = 50.0
+
+                if rsi_float <= 35:
+                    q2_answer = "🛒 **On Sale (Cheap).** The stock has been heavily sold recently. Historically, this means the price is temporarily beaten down and could represent a good value purchase."
+                elif rsi_float >= 65:
+                    q2_answer = "🏷️ **Expensive / High Risk.** Investors have been buying the stock rapidly, pushing prices up fast. Buying right now carries a higher risk because it is trading at a premium."
+                else:
+                    q2_answer = "⚖️ **Fair Price.** The stock is trading at a normal price level. Buyer interest and selling activity are balanced."
+
+                # Question 3: Is the company performing better than its long-term average?
+                sma200_sig = technical_data.get("price_vs_sma200", "")
+                if "Above" in sma200_sig:
+                    q3_answer = "⭐ **Yes, Above Average.** The price is trading higher than its 200-day long-term average, showing healthy, sustained long-term growth and investor support."
+                else:
+                    q3_answer = "⚠️ **No, Below Average.** The stock is trading lower than its 200-day average. This is historically a sign of weakness and warns that a recovery may take time."
+
+                # Question 4: What is the general sentiment of recent news?
+                pos_words = ['buy', 'bull', 'grow', 'rise', 'soar', 'beat', 'up', 'gain', 'positive', 'rally', 'breakout', 'strong', 'upgrade']
+                neg_words = ['sell', 'bear', 'drop', 'fall', 'decline', 'down', 'loss', 'negative', 'lawsuit', 'risk', 'warn', 'weak', 'downgrade']
+                pos_count = 0
+                neg_count = 0
+                
+                for article in news_data:
+                    headline_lower = article.get("headline", "").lower()
+                    summary_lower = article.get("summary", "").lower()
+                    for pw in pos_words:
+                        if pw in headline_lower or pw in summary_lower:
+                            pos_count += 1
+                    for nw in neg_words:
+                        if nw in headline_lower or nw in summary_lower:
+                            neg_count += 1
+
+                if pos_count > neg_count + 1:
+                    q4_answer = "📰 **Mostly Positive.** Recent news articles are optimistic, highlighting growth, upgrades, or strong performance, helping drive buying confidence."
+                elif neg_count > pos_count + 1:
+                    q4_answer = "📰 **Mostly Negative.** Recent headlines highlight worries, downgrades, or challenges, which may weigh down investor interest."
+                else:
+                    q4_answer = "📰 **Neutral / Mixed.** Recent news is a balanced mix of growth updates and caution, without a clear consensus."
+
+                # Render Q&A cards
                 st.markdown(f"""
-                <div style="margin-bottom: 2rem; padding: 1rem; border-radius: 12px; background-color: rgba(128,128,128,0.05); border: 1px solid rgba(128,128,128,0.2);">
-                    <span style="font-size: 1.1rem; font-weight: 600; margin-right: 1rem;">Overall Market Trend:</span>
-                    <span class="trend-badge {badge_class}">{trend}</span>
+                <div class="qa-card">
+                    <div class="qa-question">1. Is the stock price rising or falling?</div>
+                    <div class="qa-answer">{q1_answer}</div>
+                </div>
+                
+                <div class="qa-card">
+                    <div class="qa-question">2. Is it a good time to buy, or is the stock expensive right now?</div>
+                    <div class="qa-answer">{q2_answer}</div>
+                </div>
+                
+                <div class="qa-card">
+                    <div class="qa-question">3. Is the company performing better than its long-term average?</div>
+                    <div class="qa-answer">{q3_answer}</div>
+                </div>
+                
+                <div class="qa-card">
+                    <div class="qa-question">4. What is the tone of recent news about the company?</div>
+                    <div class="qa-answer">{q4_answer}</div>
                 </div>
                 """, unsafe_allow_html=True)
-                
-                # Metric Cards Grid
-                col1, col2 = st.columns(2)
-                
-                with col1:
-                    # RSI Card
-                    rsi_val = technical_data.get("rsi", "N/A")
-                    rsi_sig = technical_data.get("rsi_signal", "N/A")
-                    st.markdown(f"""
-                    <div class="metric-card">
-                        <div class="metric-label">RSI (Relative Strength Index)</div>
-                        <div class="metric-value">{rsi_val}</div>
-                        <div class="metric-desc">{rsi_sig}</div>
-                    </div>
-                    """, unsafe_allow_html=True)
+
+                # Toggle / Expander for advanced users showing the mathematical values as proof
+                st.markdown("---")
+                with st.expander("📊 Show Technical Proof (Advanced Indicators for Verification)"):
+                    st.write("Below are the exact mathematical measurements computed by our system to verify the report card above:")
                     
-                    # SMA 50 Card
-                    sma50_val = technical_data.get("sma50", "N/A")
-                    sma50_sig = technical_data.get("price_vs_sma50", "N/A")
-                    st.markdown(f"""
-                    <div class="metric-card">
-                        <div class="metric-label">SMA 50 (Short-Term Average)</div>
-                        <div class="metric-value">{format_currency_number(sma50_val, profile_data.get('currency'))}</div>
-                        <div class="metric-desc">Price vs SMA 50: {sma50_sig}</div>
-                    </div>
-                    """, unsafe_allow_html=True)
-                    
-                with col2:
-                    # MACD Card
-                    macd_val = technical_data.get("macd", "N/A")
-                    macd_sig_desc = technical_data.get("macd_signal_desc", "N/A")
-                    macd_line = f"MACD: {macd_val} | Signal: {technical_data.get('macd_signal', 'N/A')}"
-                    st.markdown(f"""
-                    <div class="metric-card">
-                        <div class="metric-label">MACD (Moving Average Convergence Divergence)</div>
-                        <div class="metric-value">{macd_val}</div>
-                        <div class="metric-desc"><strong>{macd_sig_desc}</strong><br><span style="color:#6B7280; font-size:0.8rem;">{macd_line}</span></div>
-                    </div>
-                    """, unsafe_allow_html=True)
-                    
-                    # SMA 200 Card
-                    sma200_val = technical_data.get("sma200", "N/A")
-                    sma200_sig = technical_data.get("price_vs_sma200", "N/A")
-                    st.markdown(f"""
-                    <div class="metric-card">
-                        <div class="metric-label">SMA 200 (Long-Term Average)</div>
-                        <div class="metric-value">{format_currency_number(sma200_val, profile_data.get('currency'))}</div>
-                        <div class="metric-desc">Price vs SMA 200: {sma200_sig}</div>
-                    </div>
-                    """, unsafe_allow_html=True)
+                    col_proof1, col_proof2 = st.columns(2)
+                    with col_proof1:
+                        st.metric("Relative Strength Index (RSI 14)", f"{technical_data.get('rsi')}", 
+                                  help="Values below 30 are 'Oversold/Cheap', values above 70 are 'Overbought/Expensive'.")
+                        st.metric("50-Day Simple Moving Average (SMA 50)", 
+                                  format_currency_number(technical_data.get('sma50'), profile_data.get('currency')),
+                                  help="The average price over the last 50 days (Short-term average).")
+                    with col_proof2:
+                        macd_val = technical_data.get('macd')
+                        macd_sig = technical_data.get('macd_signal')
+                        st.metric("MACD / Signal Line Crossover", f"{macd_val} / {macd_sig}", 
+                                  help="Shows crossover momentum. If MACD is higher than the signal, momentum is upward.")
+                        st.metric("200-Day Simple Moving Average (SMA 200)", 
+                                  format_currency_number(technical_data.get('sma200'), profile_data.get('currency')),
+                                  help="The average price over the last 200 days (Long-term average).")
 
         # Tab 3: Recent News Feed
         with tab_news:
@@ -455,6 +566,15 @@ if "selected_ticker" in st.session_state:
                     pub_date = article.get("pub_date", "Unknown Date")
                     summary = article.get("summary", "")
                     url = article.get("url", "#")
+                    relevance_expl = article.get("relevance_explanation")
+                    
+                    relevance_html = ""
+                    if relevance_expl:
+                        relevance_html = f"""
+                        <div class="relevance-box">
+                            <strong>💡 Why this matters to {company_name} shareholders:</strong> {relevance_expl}
+                        </div>
+                        """
                     
                     st.markdown(f"""
                     <div class="news-item">
@@ -467,8 +587,63 @@ if "selected_ticker" in st.session_state:
                             <a class="news-headline" href="{url}" target="_blank">{headline}</a>
                         </div>
                         <div class="news-summary">{summary}</div>
+                        {relevance_html}
                     </div>
                     """, unsafe_allow_html=True)
+                    
+        # Tab 4: AI Chat Assistant
+        with tab_chat:
+            st.markdown("### Chat with AI Stock Analyst")
+            st.markdown("Ask deep questions about this stock's profile, technical indicators, or recent news.")
+            
+            # Setup/Clear session state chat history on ticker change
+            if "chat_history" not in st.session_state:
+                st.session_state["chat_history"] = []
+                
+            if "last_ticker" not in st.session_state or st.session_state["last_ticker"] != ticker:
+                st.session_state["chat_history"] = []
+                st.session_state["last_ticker"] = ticker
+                
+            # Render message logs
+            for message in st.session_state["chat_history"]:
+                with st.chat_message(message["role"]):
+                    st.markdown(message["content"])
+                    
+            # User chat inputs
+            user_input = st.chat_input(f"Ask about {company_name} ({ticker})...")
+            
+            if user_input:
+                # Add user message to state & show
+                st.session_state["chat_history"].append({"role": "user", "content": user_input})
+                with st.chat_message("user"):
+                    st.markdown(user_input)
+                    
+                # Setup context data payload for LLM
+                context_payload = {
+                    "ticker": ticker,
+                    "profile": profile_data,
+                    "technicals": technical_data,
+                    "news": news_data # This contains only the filtered/sorted news with AI explanations!
+                }
+                
+                with st.spinner("AI Analyst is formulating response..."):
+                    # Call LLM orchestrator
+                    ai_response = chatbot_agent.generate_chatbot_response(
+                        messages=st.session_state["chat_history"],
+                        context_data=context_payload
+                    )
+                    
+                # Add AI message to state & show
+                st.session_state["chat_history"].append({"role": "assistant", "content": ai_response})
+                with st.chat_message("assistant"):
+                    st.markdown(ai_response)
+                    
+            # Layout reset controls
+            if st.session_state["chat_history"]:
+                st.markdown("---")
+                if st.button("🧹 Clear Chat History", key="clear_chat_button"):
+                    st.session_state["chat_history"] = []
+                    st.rerun()
 else:
     # Default visual message when no ticker is searched
     st.info("Please enter a company name or ticker symbol above to run the pipeline.")

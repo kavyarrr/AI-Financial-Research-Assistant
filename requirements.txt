@@ -3,3 +3,6 @@ yfinance
 pandas
 ta
 streamlit
+plotly
+python-dotenv
+litellm
