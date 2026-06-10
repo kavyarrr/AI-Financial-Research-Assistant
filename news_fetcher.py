@@ -155,6 +155,7 @@ Do NOT write any preamble, explanation, or markdown code blocks (e.g. no ```json
     response = completion(
         model=model_name,
         messages=[{"role": "user", "content": prompt}],
+        fallbacks=["groq/allam-2-7b", "groq/meta-llama/llama-4-scout-17b-16e-instruct", "groq/qwen/qwen3-32b"],
         temperature=0.0,
         response_format={"type": "json_object"},
         metadata={

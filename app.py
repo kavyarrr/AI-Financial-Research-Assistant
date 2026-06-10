@@ -421,8 +421,12 @@ if "selected_ticker" in st.session_state:
         
         # Tab 1: Company Profile and Layman Area Price Chart
         with tab_overview:
-            st.markdown("### Business Summary")
-            st.write(profile_data.get("business_summary"))
+            st.markdown("### Company Overview")
+            st.markdown(profile_data.get("simplified_summary"))
+            
+            st.markdown("---")
+            with st.expander("📖 View Raw Corporate Description (Reference)"):
+                st.write(profile_data.get("business_summary"))
             
             st.markdown("### Simple Price Trend (1-Year)")
             if not hist_df.empty:

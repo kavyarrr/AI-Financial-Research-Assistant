@@ -315,6 +315,7 @@ Here is the current, real-time data collected for this stock. You must use this 
                 model=model_name,
                 messages=payload,
                 tools=tools,
+                fallbacks=["groq/meta-llama/llama-4-scout-17b-16e-instruct", "groq/qwen/qwen3-32b"],
                 temperature=0.2,
                 metadata={
                     "trace_name": f"chatbot-agent-{ticker.upper()}"
