@@ -3,7 +3,17 @@ import json
 import re
 from typing import List, Dict, Any
 import yfinance as yf
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
+
 from litellm import completion
+import litellm
+
+# Configure LiteLLM callbacks for Langfuse Observability
+litellm.success_callback = ["langfuse"]
+litellm.failure_callback = ["langfuse"]
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -146,7 +156,10 @@ Do NOT write any preamble, explanation, or markdown code blocks (e.g. no ```json
         model=model_name,
         messages=[{"role": "user", "content": prompt}],
         temperature=0.0,
-        response_format={"type": "json_object"}
+        response_format={"type": "json_object"},
+        metadata={
+            "trace_name": f"news-analyst-{ticker.upper()}"
+        }
     )
     
     response_text = response.choices[0].message.content.strip()

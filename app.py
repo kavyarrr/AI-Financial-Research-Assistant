@@ -1,4 +1,10 @@
 import logging
+from dotenv import load_dotenv
+
+# Load environment variables at the very beginning to ensure they are available
+# for LiteLLM callbacks and all module imports.
+load_dotenv()
+
 import streamlit as st
 import pandas as pd
 import yfinance as yf

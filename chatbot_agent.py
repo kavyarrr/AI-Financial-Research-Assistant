@@ -4,12 +4,18 @@ import json
 from typing import List, Dict
 import yfinance as yf
 from dotenv import load_dotenv
-from litellm import completion
 
-# Load environment variables
+# Load environment variables first
 load_dotenv()
 
+from litellm import completion
+import litellm
+
 logger = logging.getLogger(__name__)
+
+# Configure LiteLLM callbacks for Langfuse Observability
+litellm.success_callback = ["langfuse"]
+litellm.failure_callback = ["langfuse"]
 
 # Verify API key
 if not os.environ.get("GROQ_API_KEY"):
@@ -309,7 +315,10 @@ Here is the current, real-time data collected for this stock. You must use this 
                 model=model_name,
                 messages=payload,
                 tools=tools,
-                temperature=0.2
+                temperature=0.2,
+                metadata={
+                    "trace_name": f"chatbot-agent-{ticker.upper()}"
+                }
             )
             
             response_message = response.choices[0].message
