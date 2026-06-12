@@ -1,46 +1,44 @@
-# Environment variables
-.env
-.env.*
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
 
-# Virtual environments
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Environment configurations (Contains sensitive API keys)
+.env
+.env*.local
+
+# Python bytecode / caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Python Virtual Environments
 venv/
 .venv/
 env/
+.env/
 
-# Python cache
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-
-# Jupyter
+# Python Testing & Jupyter
+.pytest_cache/
+.mypy_cache/
 .ipynb_checkpoints/
-
-# IDE
-.vscode/
-.idea/
-
-# OS files
-.DS_Store
-Thumbs.db
-
-# Streamlit
-.streamlit/secrets.toml
-
-# Logs
-*.log
-
-# Build artifacts
-build/
-dist/
-*.egg-info/
-
-# MLflow
-mlruns/
-
-# Langfuse local data (if any)
-langfuse-data/
-
-# Temporary files
-tmp/
-temp/

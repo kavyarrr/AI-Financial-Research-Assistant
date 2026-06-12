@@ -18,12 +18,12 @@ def _simplify_business_summary(raw_summary: str, company_name: str) -> str:
 Translate the following complex corporate business summary into a simple, layman-friendly explanation of the company: {company_name}.
 
 Rules:
-1. Write 2-3 short, engaging paragraphs.
-2. Use clear bullet points with emojis.
-3. Clearly explain in simple words:
-   - What the company actually sells or does.
-   - How they make their money.
-   - Who their main customers are.
+1. Do NOT use bullet points. Write in a clean, narrative, paragraph-based format.
+2. Structure the explanation into exactly three sections, each starting with a clear heading:
+   - Use '### What they do' for the first section, explaining what the company actually sells or does in simple terms.
+   - Use '### How they make money' for the second section, explaining their business model.
+   - Use '### Who they serve' for the third section, describing their main customers.
+3. Do NOT use emojis. Write in a clean, professional, and readable tone.
 4. Avoid high-level corporate jargon (like 'leverage', 'synergies', 'vertical integration') unless you define them in simple terms.
 
 Raw Business Summary:

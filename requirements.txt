@@ -7,3 +7,5 @@ plotly
 python-dotenv
 litellm
 langfuse==2.36.0
+fastapi
+uvicorn
