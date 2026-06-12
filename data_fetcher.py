@@ -44,6 +44,43 @@ Raw Business Summary:
         return raw_summary
 
 
+def _get_insider_sentiment(stock: yf.Ticker) -> str:
+    """
+    Fetch recent insider transactions and determine sentiment.
+    """
+    try:
+        df = stock.insider_transactions
+        if df is None or df.empty:
+            return "No recent data"
+        
+        # Look at the top 15 recent transactions
+        df_recent = df.head(15)
+        
+        buy_count = 0
+        sell_count = 0
+        
+        for _, row in df_recent.iterrows():
+            text = str(row.get("Text", "")).lower()
+            shares = row.get("Shares", 0)
+            if not shares or shares == 0:
+                continue
+            
+            if "buy" in text or "purchase" in text or "acquisition" in text:
+                buy_count += 1
+            elif "sale" in text or "sell" in text or "disposition" in text:
+                sell_count += 1
+                
+        if buy_count > sell_count:
+            return "Net Buying"
+        elif sell_count > buy_count:
+            return "Net Selling"
+        else:
+            return "Neutral / Mixed"
+    except Exception as e:
+        logger.warning("Failed to fetch/parse insider transactions: %s", str(e))
+        return "No recent data"
+
+
 def get_stock_data(ticker: str) -> dict:
     """
     Fetch company profile info for a ticker from yfinance.
@@ -61,6 +98,13 @@ def get_stock_data(ticker: str) -> dict:
         raw_summary = info.get("longBusinessSummary") or info.get("description") or "No business summary available."
         simplified_summary = _simplify_business_summary(raw_summary, company_name)
 
+        # Retrieve fundamental financial metrics
+        total_cash = info.get("totalCash")
+        total_debt = info.get("totalDebt")
+        revenue_growth = info.get("revenueGrowth")
+        recommendation = info.get("recommendationKey") or "N/A"
+        insider_sentiment = _get_insider_sentiment(stock)
+
         return {
             "company_name": company_name,
             "sector": info.get("sector") or "N/A",
@@ -70,7 +114,12 @@ def get_stock_data(ticker: str) -> dict:
             "business_summary": raw_summary,
             "simplified_summary": simplified_summary,
             "currency": info.get("currency") or "USD",
-            "website": info.get("website") or "N/A"
+            "website": info.get("website") or "N/A",
+            "total_cash": total_cash,
+            "total_debt": total_debt,
+            "revenue_growth": revenue_growth,
+            "recommendation": recommendation,
+            "insider_sentiment": insider_sentiment
         }
     except Exception as e:
         logger.error("Error fetching company data for ticker '%s': %s", ticker, str(e), exc_info=True)

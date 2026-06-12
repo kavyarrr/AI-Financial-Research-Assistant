@@ -465,8 +465,9 @@ if "selected_ticker" in st.session_state:
                 st.error(technical_data["error"])
             else:
                 st.markdown("### 📋 Stock Health Report Card")
-                st.markdown("We translate complex financial computations into simple questions and answers.")
+                st.markdown("We translate complex financial and technical measurements into simple questions and answers.")
 
+                # --- TECHNICAL MOMENTUM CHECKS ---
                 # Question 1: Is the price rising or falling?
                 trend_val = technical_data.get("overall_trend", "")
                 if "Strongly Bullish" in trend_val or "Positive" in trend_val or "Recovering" in trend_val:
@@ -520,7 +521,66 @@ if "selected_ticker" in st.session_state:
                 else:
                     q4_answer = "📰 **Neutral / Mixed.** Recent news is a balanced mix of growth updates and caution, without a clear consensus."
 
-                # Render Q&A cards
+                # --- FUNDAMENTAL BUSINESS HEALTH CHECKS ---
+                # Question 5: Is the company stable and safe from debt?
+                cash = profile_data.get("total_cash")
+                debt = profile_data.get("total_debt")
+                currency_symbol = profile_data.get("currency", "USD")
+                
+                if cash is None or debt is None:
+                    q5_answer = "🟡 **Information Unavailable.** The company's exact cash and debt figures are not reported in standard formats on record (common for certain banks and international entities)."
+                else:
+                    cash_display = format_currency_number(cash, currency_symbol)
+                    debt_display = format_currency_number(debt, currency_symbol)
+                    if cash > debt:
+                        q5_answer = f"🟢 **Financially Stable.** The company has more cash ({cash_display}) than total debt ({debt_display}). This means they have a strong safety net and are highly unlikely to face bankruptcy or cash shortages."
+                    elif cash * 2 > debt:
+                        q5_answer = f"🟡 **Moderate Debt.** The company's debt ({debt_display}) exceeds its immediate cash reserves ({cash_display}). However, they hold a reasonable amount of cash relative to their size. This is normal for growing companies but worth watching."
+                    else:
+                        q5_answer = f"🔴 **High Debt Risk.** The company's debt ({debt_display}) is more than double its current cash reserves ({cash_display}). This represents a higher risk because they are relying heavily on borrowed money to operate."
+
+                # Question 6: Is the business growing and making more money?
+                rev_growth = profile_data.get("revenue_growth")
+                if rev_growth is None:
+                    q6_answer = "🟡 **No Recent Growth Record.** Quarterly revenue growth stats are not currently available for this stock."
+                else:
+                    try:
+                        growth_pct = float(rev_growth) * 100
+                        if growth_pct > 15:
+                            q6_answer = f"🟢 **Rapidly Growing.** The company's quarterly revenue grew by **{growth_pct:.1f}%** compared to the same period last year. This is a strong sign of product demand and business expansion."
+                        elif growth_pct > 0:
+                            q6_answer = f"🟢 **Steady Growth.** The company is expanding at a steady rate of **{growth_pct:.1f}%** revenue growth year-over-year. This shows positive, stable business momentum."
+                        elif growth_pct > -10:
+                            q6_answer = f"🟡 **Slight Decline.** Revenues shrank by **{abs(growth_pct):.1f}%** compared to last year. The company is facing minor headwind or sales slowdown."
+                        else:
+                            q6_answer = f"🔴 **Shrinking Revenues.** Revenues declined significantly by **{abs(growth_pct):.1f}%** compared to last year. This is a warning sign that they are losing customers or market share."
+                    except Exception:
+                        q6_answer = f"🟡 **Growth rate of {rev_growth} reported.** The exact trend cannot be verified."
+
+                # Question 7: Are the company's own leaders buying the stock?
+                insider_sent = profile_data.get("insider_sentiment", "No recent data")
+                if insider_sent == "Net Buying":
+                    q7_answer = "🟢 **High Confidence.** The company's own executives and board members have been buying more shares than they are selling recently. This shows they believe the stock is undervalued and headed up."
+                elif insider_sent == "Net Selling":
+                    q7_answer = "🔴 **Insiders Selling.** Company executives have been selling their shares on net. While insiders sell for many reasons (like personal taxes or buying assets), consistent selling can sometimes suggest they feel growth is slowing."
+                elif insider_sent == "Neutral / Mixed":
+                    q7_answer = "⚖️ **Neutral / Mixed.** Insider transactions are balanced with a mix of buying and selling, showing no strong directional consensus among corporate leaders."
+                else:
+                    q7_answer = "🟡 **No Recent Transactions.** No significant insider trades have been filed or recorded for this company in the last few months."
+
+                # Question 8: What do professional stock analysts recommend?
+                rec_key = str(profile_data.get("recommendation", "N/A")).lower().replace("_", " ")
+                if "strong buy" in rec_key or "buy" in rec_key:
+                    q8_answer = f"🟢 **Recommend Buying.** Wall Street consensus rating is **'{rec_key.upper()}'**. Most professional financial analysts covering this stock believe it has strong growth potential and is a good purchase."
+                elif "hold" in rec_key:
+                    q8_answer = f"⚖️ **Recommend Holding.** Analyst consensus is **'HOLD'**. Experts suggest holding onto the stock if you already own it, but waiting for a better price or more updates before buying new shares."
+                elif "sell" in rec_key or "underperform" in rec_key:
+                    q8_answer = f"🔴 **Recommend Caution / Sell.** Analyst consensus is **'{rec_key.upper()}'**. Experts are warning that the stock is overpriced or facing challenges, suggesting investors should sell or avoid buying."
+                else:
+                    q8_answer = "🟡 **No Analyst Consensus.** There are not enough professional analyst recommendations currently published for this stock to form a clear rating consensus."
+
+                # Render Q&A cards in two distinct sections
+                st.markdown("#### 📈 Part 1: Price & Technical Momentum Checks")
                 st.markdown(f"""
                 <div class="qa-card">
                     <div class="qa-question">1. Is the stock price rising or falling?</div>
@@ -540,6 +600,29 @@ if "selected_ticker" in st.session_state:
                 <div class="qa-card">
                     <div class="qa-question">4. What is the tone of recent news about the company?</div>
                     <div class="qa-answer">{q4_answer}</div>
+                </div>
+                """, unsafe_allow_html=True)
+
+                st.markdown("#### 🏢 Part 2: Fundamental Business Health Checks")
+                st.markdown(f"""
+                <div class="qa-card">
+                    <div class="qa-question">5. Is the company stable and safe from debt?</div>
+                    <div class="qa-answer">{q5_answer}</div>
+                </div>
+                
+                <div class="qa-card">
+                    <div class="qa-question">6. Is the business growing and making more money?</div>
+                    <div class="qa-answer">{q6_answer}</div>
+                </div>
+                
+                <div class="qa-card">
+                    <div class="qa-question">7. Are the company's own leaders buying the stock?</div>
+                    <div class="qa-answer">{q7_answer}</div>
+                </div>
+                
+                <div class="qa-card">
+                    <div class="qa-question">8. What do professional stock analysts recommend?</div>
+                    <div class="qa-answer">{q8_answer}</div>
                 </div>
                 """, unsafe_allow_html=True)
 
