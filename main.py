@@ -32,6 +32,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Initialize database cache on application startup
+@app.on_event("startup")
+def startup_event():
+    import db_cache
+    db_cache.init_db()
+
 # --- REQUEST/RESPONSE SCHEMAS ---
 
 class ChatRequest(BaseModel):
@@ -65,6 +71,12 @@ def get_stock_pipeline_data(ticker: str):
     Also generates customized starter questions for the chatbot.
     """
     try:
+        # Check local SQLite cache first (default: 24 hour expiry)
+        import db_cache
+        cached_payload = db_cache.get_cached_stock(ticker)
+        if cached_payload:
+            return cached_payload
+
         logger.info("Executing pipeline for ticker: '%s'", ticker)
         
         # 1. Fetch Company Profile
@@ -84,13 +96,18 @@ def get_stock_pipeline_data(ticker: str):
         # 4. Generate customized starter questions for a beginner
         starter_questions = _generate_starter_questions(ticker, comp_name, profile_data, technical_data)
         
-        return {
+        response_payload = {
             "ticker": ticker,
             "profile": profile_data,
             "technicals": technical_data,
             "news": news_data,
             "starter_questions": starter_questions
         }
+
+        # Cache the successful response payload
+        db_cache.set_cached_stock(ticker, response_payload)
+        
+        return response_payload
     except HTTPException as he:
         raise he
     except Exception as e:

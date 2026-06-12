@@ -42,3 +42,10 @@ env/
 .pytest_cache/
 .mypy_cache/
 .ipynb_checkpoints/
+
+# Local databases & caches
+cache.db
+cache.db-journal
+*.db
+*.sqlite3
+
